@@ -1,6 +1,6 @@
 [package]
 name = "totp-cli"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 description = "Generate TOTP codes from secrets kept in the OS credential store"
 license = "MIT"
