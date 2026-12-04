@@ -27,6 +27,11 @@ pub struct Index {
 }
 
 impl Index {
+    /// Loads the account index from `config_dir`, or an empty index if the file does not exist.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError::Io`] if the file cannot be read or is not valid index TOML.
     pub fn load(config_dir: &Path) -> Result<Index, CliError> {
         let path = config_dir.join(INDEX_FILE);
         let contents = match std::fs::read_to_string(&path) {
@@ -46,6 +51,11 @@ impl Index {
         })
     }
 
+    /// Writes the account index to `config_dir`, replacing the file atomically.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError::Io`] if the index cannot be serialised or the file cannot be written.
     pub fn save(&self, config_dir: &Path) -> Result<(), CliError> {
         let contents = toml::to_string_pretty(self)
             .map_err(|toml_error| CliError::Io(format!("cannot serialise index: {toml_error}")))?;
@@ -54,6 +64,11 @@ impl Index {
 }
 
 impl AccountParams {
+    /// Checks that the parameters can produce a code.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError::Usage`] if `digits` is not 6, 7 or 8, or `period` is zero.
     pub fn validate(&self) -> Result<(), CliError> {
         if !(6..=8).contains(&self.digits) {
             return Err(CliError::Usage(format!(
@@ -68,6 +83,12 @@ impl AccountParams {
     }
 }
 
+/// The directory holding the account index: `TOTP_CLI_CONFIG_DIR` when set, otherwise the
+/// platform's per-user config directory.
+///
+/// # Errors
+///
+/// Returns [`CliError::Io`] if the variable is unset and the home directory cannot be determined.
 pub fn config_dir() -> Result<PathBuf, CliError> {
     if let Some(explicit) = std::env::var_os(CONFIG_DIR_ENV).filter(|value| !value.is_empty()) {
         return Ok(PathBuf::from(explicit));
@@ -79,6 +100,12 @@ pub fn config_dir() -> Result<PathBuf, CliError> {
         })
 }
 
+/// Checks that `name` is usable as an account name and credential store key.
+///
+/// # Errors
+///
+/// Returns [`CliError::Usage`] if `name` is empty, too long, or contains characters other than
+/// ASCII letters, digits, `.`, `_` and `-`.
 pub fn validate_name(name: &str) -> Result<(), CliError> {
     let allowed =
         |character: char| character.is_ascii_alphanumeric() || matches!(character, '.' | '_' | '-');
@@ -223,6 +250,7 @@ mod tests {
     }
 
     /// Env vars are process-global; set, run, restore so parallel tests are not disturbed.
+    #[allow(unsafe_code)]
     fn temp_env_var(key: &str, value: &str, body: impl FnOnce()) {
         let previous = std::env::var_os(key);
         // SAFETY: only this test touches the environment, and it restores it before returning.

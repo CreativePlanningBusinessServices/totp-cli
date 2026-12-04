@@ -10,6 +10,14 @@ use crate::output::Outcome;
 use crate::store::SecretStore;
 use crate::totp::{expires_in, totp};
 
+/// Computes the current code for an account, first waiting for the next period when the code
+/// would expire in fewer than `--min-remaining` seconds.
+///
+/// # Errors
+///
+/// Returns [`CliError::Usage`] if the account is unknown or `--min-remaining` is not less than
+/// its period. Returns [`CliError::Store`] if the secret is missing or the credential store
+/// fails, and [`CliError::Io`] if the index cannot be read or the system clock is before 1970.
 pub fn run(
     args: &CodeArgs,
     config_dir: &Path,
@@ -35,14 +43,14 @@ pub fn run(
         ))
     })?;
 
-    let now = args.at.map(Ok).unwrap_or_else(current_unix_time)?;
+    let now = args.at.map_or_else(current_unix_time, Ok)?;
     let time = effective_time(now, params.period, args.min_remaining);
     if time > now && args.at.is_none() {
         std::thread::sleep(Duration::from_secs(time - now));
     }
 
     let code = totp(
-        &secret.key_bytes(),
+        secret.key_bytes(),
         time,
         params.period,
         params.digits,
@@ -62,6 +70,7 @@ pub fn run(
 
 /// Returns `now`, or the first second of the next period when the current code would
 /// expire in fewer than `min_remaining` seconds.
+#[must_use]
 pub fn effective_time(now: u64, period: u64, min_remaining: u64) -> u64 {
     let remaining = expires_in(now, period);
     if min_remaining > 0 && remaining < min_remaining {

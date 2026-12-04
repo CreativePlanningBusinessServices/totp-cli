@@ -6,6 +6,11 @@ use std::path::Path;
 /// Unix the temp file is created with mode 0600 so the contents are never world-readable,
 /// not even briefly. Errors come back as plain messages so each caller can wrap them in
 /// its own `CliError` variant.
+///
+/// # Errors
+///
+/// Returns a message if `path` has no parent directory, the directory cannot be created, the
+/// temp file cannot be written, or it cannot be renamed over `path`.
 pub fn write_private(path: &Path, contents: &str) -> Result<(), String> {
     let parent = path
         .parent()
@@ -15,8 +20,7 @@ pub fn write_private(path: &Path, contents: &str) -> Result<(), String> {
 
     let file_name = path
         .file_name()
-        .map(|name| name.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_else(String::new, |name| name.to_string_lossy().into_owned());
     let temp_path = parent.join(format!("{file_name}.tmp"));
     let mut temp_file = open_private(&temp_path)
         .map_err(|io_error| format!("cannot write {}: {io_error}", temp_path.display()))?;
