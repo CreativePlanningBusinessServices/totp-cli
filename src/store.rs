@@ -9,13 +9,40 @@ pub const SECRETS_FILE: &str = "secrets.toml";
 const STORE_ENV: &str = "TOTP_CLI_SECRET_STORE";
 const KEYRING_SERVICE: &str = "totp-cli";
 
+/// Storage for the TOTP secrets, keyed by account name.
+///
+/// Implementations should report failures as [`CliError::Store`]. A missing entry is never an
+/// error: `get` returns `Ok(None)` and `delete` returns `Ok(())`.
 pub trait SecretStore {
+    /// Returns the secret stored for `name`, if any.
+    ///
+    /// # Errors
+    ///
+    /// Implementations should return an error if the store cannot be reached or read, or if the
+    /// stored value is not a valid secret. They should return `Ok(None)` when no entry exists.
     fn get(&self, name: &str) -> Result<Option<Secret>, CliError>;
+    /// Stores `secret` for `name`, replacing any existing one.
+    ///
+    /// # Errors
+    ///
+    /// Implementations should return an error if the secret cannot be persisted.
     fn set(&self, name: &str, secret: &Secret) -> Result<(), CliError>;
-    /// Deleting an entry that does not exist is not an error.
+    /// Deletes the secret stored for `name`.
+    ///
+    /// # Errors
+    ///
+    /// Implementations should return an error if the store cannot be reached or an existing entry
+    /// cannot be removed. Deleting an entry that does not exist is not an error.
     fn delete(&self, name: &str) -> Result<(), CliError>;
 }
 
+/// Opens the secret store selected by `TOTP_CLI_SECRET_STORE`: the OS credential store by
+/// default, or a file in `config_dir` when it is set to `file`.
+///
+/// # Errors
+///
+/// Returns [`CliError::Usage`] if the variable holds an unknown value, and [`CliError::Store`]
+/// if the OS credential store is selected on a platform that has none.
 pub fn open_store(config_dir: &Path) -> Result<Box<dyn SecretStore>, CliError> {
     let env_value = std::env::var(STORE_ENV).ok();
     match StoreKind::from_env_value(env_value.as_deref())? {
@@ -33,9 +60,14 @@ pub enum StoreKind {
 }
 
 impl StoreKind {
+    /// Maps the value of `TOTP_CLI_SECRET_STORE` to a store kind; unset or empty means keyring.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError::Usage`] if `value` is neither `keyring` nor `file`.
     pub fn from_env_value(value: Option<&str>) -> Result<StoreKind, CliError> {
         match value.map(str::trim) {
-            None | Some("") | Some("keyring") => Ok(StoreKind::Keyring),
+            None | Some("" | "keyring") => Ok(StoreKind::Keyring),
             Some("file") => Ok(StoreKind::File),
             Some(other) => Err(CliError::Usage(format!(
                 "unknown {STORE_ENV} value '{other}'; use 'keyring' or 'file'"
@@ -49,16 +81,20 @@ impl StoreKind {
 pub struct KeyringStore;
 
 impl KeyringStore {
-    #[cfg(any(target_os = "macos", target_os = "windows"))]
+    /// Opens the OS credential store.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError::Store`] on platforms other than macOS and Windows, which have no
+    /// credential store backend.
     pub fn open() -> Result<KeyringStore, CliError> {
-        Ok(KeyringStore)
-    }
-
-    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
-    pub fn open() -> Result<KeyringStore, CliError> {
-        Err(CliError::Store(format!(
-            "no OS credential store backend on this platform; set {STORE_ENV}=file"
-        )))
+        if cfg!(any(target_os = "macos", target_os = "windows")) {
+            Ok(KeyringStore)
+        } else {
+            Err(CliError::Store(format!(
+                "no OS credential store backend on this platform; set {STORE_ENV}=file"
+            )))
+        }
     }
 
     fn entry(name: &str) -> Result<keyring::Entry, CliError> {
@@ -104,6 +140,7 @@ pub struct FileStore {
 }
 
 impl FileStore {
+    #[must_use]
     pub fn new(config_dir: &Path) -> FileStore {
         FileStore {
             path: config_dir.join(SECRETS_FILE),

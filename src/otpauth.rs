@@ -13,6 +13,12 @@ pub struct ParsedUri {
     pub algorithm: Option<Algorithm>,
 }
 
+/// Parses an `otpauth://totp/...` URI as encoded in an authenticator QR code.
+///
+/// # Errors
+///
+/// Returns [`CliError::Usage`] if `uri` is not a valid URL, is not an `otpauth://totp/` URI, has
+/// no `secret` parameter, or carries an invalid secret, digits, period or algorithm.
 pub fn parse(uri: &str) -> Result<ParsedUri, CliError> {
     let url = Url::parse(uri)
         .map_err(|parse_error| CliError::Usage(format!("invalid otpauth URI: {parse_error}")))?;

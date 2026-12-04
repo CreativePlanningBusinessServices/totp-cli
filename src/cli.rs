@@ -68,6 +68,8 @@ pub struct AddArgs {
     /// Base32 secret; omit both --secret and --uri to be prompted without echo
     #[arg(long, conflicts_with = "uri")]
     pub secret: Option<String>,
+    // Rendered verbatim as `--help` text, so the URI cannot take Markdown link syntax.
+    #[allow(clippy::doc_markdown)]
     /// otpauth://totp/... URI from the QR code; supplies secret, issuer, digits, period, algorithm
     #[arg(long)]
     pub uri: Option<String>,
@@ -100,6 +102,9 @@ pub struct CodeArgs {
     pub at: Option<u64>,
 }
 
+/// Parses the command line, runs the command, and prints its result to stdout or its error to
+/// stderr. Returns the process exit code: 0 on success, otherwise [`CliError::exit_code`].
+#[must_use]
 pub fn cli_main() -> u8 {
     let cli = match Cli::try_parse() {
         Ok(cli) => cli,

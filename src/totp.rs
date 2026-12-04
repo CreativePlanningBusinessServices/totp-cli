@@ -16,14 +16,17 @@ pub enum Algorithm {
     Sha512,
 }
 
+#[must_use]
 pub fn totp(key: &[u8], unix_time: u64, period: u64, digits: u32, algorithm: Algorithm) -> String {
     hotp(key, unix_time / period, digits, algorithm)
 }
 
+#[must_use]
 pub fn expires_in(unix_time: u64, period: u64) -> u64 {
     period - (unix_time % period)
 }
 
+#[must_use]
 pub fn hotp(key: &[u8], counter: u64, digits: u32, algorithm: Algorithm) -> String {
     let digest = hmac_digest(key, &counter.to_be_bytes(), algorithm);
     // RFC 4226 §5.3 dynamic truncation: the low nibble of the last byte picks a 4-byte window.
@@ -39,6 +42,9 @@ pub fn hotp(key: &[u8], counter: u64, digits: u32, algorithm: Algorithm) -> Stri
     format!("{code:0width$}", width = digits as usize)
 }
 
+// `new_from_slice` returns `Result` because the trait also covers fixed-key-size ciphers, but HMAC
+// hashes down or zero-pads any key to its block size, so `InvalidLength` is unreachable.
+#[allow(clippy::expect_used)]
 fn hmac_digest(key: &[u8], message: &[u8], algorithm: Algorithm) -> Vec<u8> {
     match algorithm {
         Algorithm::Sha1 => {

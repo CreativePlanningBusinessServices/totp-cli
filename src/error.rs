@@ -14,6 +14,7 @@ pub enum CliError {
 }
 
 impl CliError {
+    #[must_use]
     pub fn exit_code(&self) -> u8 {
         match self {
             CliError::Io(_) => 1,
@@ -22,6 +23,7 @@ impl CliError {
         }
     }
 
+    #[must_use]
     pub fn to_json(&self) -> Value {
         json!({"error": self.to_string(), "exit_code": self.exit_code()})
     }

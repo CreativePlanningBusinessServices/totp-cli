@@ -3,30 +3,41 @@ use zeroize::Zeroizing;
 
 use crate::error::CliError;
 
-/// A TOTP shared secret as normalised base32. Deliberately has no Debug/Display so it
-/// cannot leak through logging or `{:?}` formatting.
-pub struct Secret(Zeroizing<String>);
+/// A TOTP shared secret, held as normalised base32 and as the key bytes it decodes to.
+/// Deliberately has no Debug/Display so it cannot leak through logging or `{:?}` formatting.
+pub struct Secret {
+    base32: Zeroizing<String>,
+    key_bytes: Zeroizing<Vec<u8>>,
+}
 
 impl Secret {
+    /// Parses a secret typed or pasted by the user, ignoring case, whitespace, dashes and padding.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError::Usage`] if `input` is empty or is not valid base32.
     pub fn parse(input: &str) -> Result<Secret, CliError> {
         Self::decode(input).map_err(CliError::Usage)
     }
 
+    /// Parses a secret read back from the credential store.
+    ///
+    /// # Errors
+    ///
+    /// Returns [`CliError::Store`] if `stored` is empty or is not valid base32.
     pub fn from_stored(stored: &str) -> Result<Secret, CliError> {
         Self::decode(stored)
             .map_err(|message| CliError::Store(format!("stored secret is unreadable: {message}")))
     }
 
+    #[must_use]
     pub fn as_base32(&self) -> &str {
-        &self.0
+        &self.base32
     }
 
-    pub fn key_bytes(&self) -> Zeroizing<Vec<u8>> {
-        Zeroizing::new(
-            BASE32_NOPAD
-                .decode(self.0.as_bytes())
-                .expect("Secret only holds base32 that decoded at construction"),
-        )
+    #[must_use]
+    pub fn key_bytes(&self) -> &[u8] {
+        &self.key_bytes
     }
 
     fn decode(input: &str) -> Result<Secret, String> {
@@ -40,10 +51,13 @@ impl Secret {
         if normalised.is_empty() {
             return Err("secret is empty".into());
         }
-        BASE32_NOPAD
+        let key_bytes = BASE32_NOPAD
             .decode(normalised.as_bytes())
             .map_err(|_| "secret is not valid base32 (letters A-Z and digits 2-7)".to_string())?;
-        Ok(Secret(Zeroizing::new(normalised)))
+        Ok(Secret {
+            base32: Zeroizing::new(normalised),
+            key_bytes: Zeroizing::new(key_bytes),
+        })
     }
 }
 
@@ -55,7 +69,7 @@ mod tests {
     fn normalises_case_whitespace_dashes_and_padding() {
         let secret = Secret::parse(" gezd gnbv-gy3t qojq gezdgnbvgy3tqojq== ").unwrap();
         assert_eq!(secret.as_base32(), "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ");
-        assert_eq!(secret.key_bytes().as_slice(), b"12345678901234567890");
+        assert_eq!(secret.key_bytes(), b"12345678901234567890");
     }
 
     #[test]

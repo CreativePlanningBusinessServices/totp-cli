@@ -14,6 +14,15 @@ use crate::totp::Algorithm;
 const DEFAULT_DIGITS: u32 = 6;
 const DEFAULT_PERIOD: u64 = 30;
 
+/// Stores a new account: its secret in the credential store and its parameters in the index.
+/// If the index cannot be saved, the store is put back the way it was.
+///
+/// # Errors
+///
+/// Returns [`CliError::Usage`] if the name, secret, URI or parameters are invalid, the secret
+/// cannot be read from the terminal, or the account exists and `--force` was not given. Returns
+/// [`CliError::Store`] if the credential store fails, and [`CliError::Io`] if the index cannot be
+/// read or written.
 pub fn run(
     args: &AddArgs,
     config_dir: &Path,
@@ -74,6 +83,7 @@ fn roll_back_store(
     }
 }
 
+#[must_use]
 pub fn account_json(name: &str, params: &AccountParams) -> serde_json::Value {
     let mut value = json!({
         "name": name,
@@ -109,15 +119,13 @@ fn resolve_secret_and_params(args: &AddArgs) -> Result<(Secret, AccountParams), 
 }
 
 fn read_secret(flag_value: Option<&str>) -> Result<Secret, CliError> {
-    match flag_value {
-        Some(value) => Secret::parse(value),
-        None => {
-            let typed = rpassword::prompt_password("Secret (base32): ").map_err(|io_error| {
-                CliError::Usage(format!("cannot read secret from terminal: {io_error}"))
-            })?;
-            Secret::parse(&typed)
-        }
+    if let Some(value) = flag_value {
+        return Secret::parse(value);
     }
+    let typed = rpassword::prompt_password("Secret (base32): ").map_err(|io_error| {
+        CliError::Usage(format!("cannot read secret from terminal: {io_error}"))
+    })?;
+    Secret::parse(&typed)
 }
 
 #[cfg(test)]

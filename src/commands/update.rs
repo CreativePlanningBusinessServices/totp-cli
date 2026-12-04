@@ -7,6 +7,14 @@ use crate::error::CliError;
 pub const REPO_OWNER: &str = "CreativePlanningBusinessServices";
 pub const REPO_NAME: &str = "totp-cli";
 
+/// Checks GitHub for a newer release and, unless `check_only` is set, installs it and then
+/// refreshes the installed skill (unless `skip_skill` is set).
+///
+/// # Errors
+///
+/// Returns [`CliError::Io`] if the updater cannot be configured, the release lookup or install
+/// fails, or the current and latest versions cannot be compared. A failed skill refresh is not an
+/// error; it is reported in the returned JSON.
 pub fn run(check_only: bool, skip_skill: bool) -> Result<Value, CliError> {
     if check_only {
         check_for_update()
@@ -27,7 +35,7 @@ fn check_for_update() -> Result<Value, CliError> {
     }))
 }
 
-/// Release tags carry a leading `v`; CARGO_PKG_VERSION never does. Compare as semver.
+/// Release tags carry a leading `v`; `CARGO_PKG_VERSION` never does. Compare as semver.
 fn update_available(current: &str, latest: &str) -> Result<bool, CliError> {
     let latest_stripped = latest.strip_prefix(['v', 'V']).unwrap_or(latest);
     self_update::version::bump_is_greater(current, latest_stripped).map_err(|version_error| {
@@ -64,9 +72,10 @@ fn refresh_skill_via_new_binary(exe: &Path) -> Value {
             if !done.stderr.is_empty() {
                 eprint!("{}", String::from_utf8_lossy(&done.stderr));
             }
-            serde_json::from_slice(&done.stdout)
-                .map(drop_skill_name)
-                .unwrap_or_else(|_| skill_refresh_error("skill install produced no JSON"))
+            serde_json::from_slice(&done.stdout).map_or_else(
+                |_| skill_refresh_error("skill install produced no JSON"),
+                drop_skill_name,
+            )
         }
         Ok(done) => skill_refresh_error(&format!(
             "skill install exited {}: {}",
