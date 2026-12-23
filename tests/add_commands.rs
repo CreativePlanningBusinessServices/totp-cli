@@ -139,3 +139,25 @@ fn json_errors_are_structured_on_stderr() {
         ))
         .stderr(predicate::str::contains("\"exit_code\":2"));
 }
+
+#[test]
+fn add_reads_a_dash_secret_or_uri_from_stdin() {
+    let env = TestEnv::new();
+    env.cmd()
+        .args(["add", "piped", "--secret", "-"])
+        .write_stdin(format!("{RFC_SECRET}\n"))
+        .assert()
+        .success();
+    env.cmd()
+        .args(["add", "piped-uri", "--uri", "-"])
+        .write_stdin(format!("otpauth://totp/x?secret={RFC_SECRET}&digits=8\n"))
+        .assert()
+        .success();
+    env.cmd().args(["code", "piped"]).assert().success();
+    env.cmd().args(["code", "piped-uri"]).assert().success();
+    env.cmd()
+        .args(["add", "empty", "--secret", "-"])
+        .write_stdin("")
+        .assert()
+        .code(2);
+}

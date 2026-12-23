@@ -23,8 +23,8 @@ gh release download -R CreativePlanningBusinessServices/totp-cli --pattern "*aar
 unzip -o totp-cli-*.zip && install -m 0755 totp-cli "$HOME/.local/bin/"
 ```
 
-Releases are published for `aarch64-apple-darwin`, `x86_64-apple-darwin` and
-`x86_64-pc-windows-msvc`. Or build from source:
+Releases are published for `aarch64-apple-darwin`, `x86_64-apple-darwin`, `x86_64-pc-windows-msvc`,
+`x86_64-unknown-linux-musl` and `aarch64-unknown-linux-musl`. Or build from source:
 
 ```bash
 cargo install --git https://github.com/CreativePlanningBusinessServices/totp-cli
@@ -124,6 +124,23 @@ mode 0600.
 
 `TOTP_CLI_SECRET_STORE=file` swaps the credential store for `secrets.toml` in the same directory.
 That file is **not encrypted at rest**; it exists for the test suite, CI, and headless Linux hosts.
+
+### Linux, containers and cloud sessions
+
+The Linux binaries are static, so they run on any distribution, including Alpine and minimal
+images. `--pattern "*$(uname -m)-unknown-linux-musl*"` picks the right one.
+
+```bash
+export TOTP_CLI_SECRET_STORE=file
+az keyvault secret show --vault-name <vault> --name <secret> --query value -o tsv |
+  totp-cli add netsuite-sandbox --secret -
+```
+
+- `--secret -` and `--uri -` read from stdin, which keeps the secret out of shell history and `ps`.
+- Anything running as the same user can read `secrets.toml`. To keep it off the disk, mount a tmpfs
+  at `~/.config/totp-cli`.
+- A TOTP secret stored beside the password it protects is no longer a second factor. Keep them apart
+  where you can.
 
 ## Updating
 
