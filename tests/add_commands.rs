@@ -145,12 +145,12 @@ fn add_reads_a_dash_secret_or_uri_from_stdin() {
     let env = TestEnv::new();
     env.cmd()
         .args(["add", "piped", "--secret", "-"])
-        .write_stdin(format!("{}\n", RFC_SECRET))
+        .write_stdin(format!("{RFC_SECRET}\n"))
         .assert()
         .success();
     env.cmd()
         .args(["add", "piped-uri", "--uri", "-"])
-        .write_stdin(format!("otpauth://totp/x?secret={}&digits=8\n", RFC_SECRET))
+        .write_stdin(format!("otpauth://totp/x?secret={RFC_SECRET}&digits=8\n"))
         .assert()
         .success();
     env.cmd().args(["code", "piped"]).assert().success();

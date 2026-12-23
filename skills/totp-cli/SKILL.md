@@ -43,7 +43,7 @@ is about to expire, so the submitted code is never stale.
 
 ## Enrolling
 
-Pass the secret with `--secret`, or run `totp-cli add <name>` with neither `--secret` nor
+Pass the secret with `--secret` (`--secret -` and `--uri -` read stdin), or run `totp-cli add <name>` with neither `--secret` nor
 `--uri` to be prompted without echo. The secret is never echoed back or included in
 `--json` output. Defaults are 6 digits, 30 seconds, SHA-1; `--uri` carries the service's
 own values and explicit flags override them.
@@ -62,7 +62,8 @@ own values and explicit flags override them.
 Secrets: OS credential store, service `totp-cli`, one item per account. Non-secret
 parameters: `accounts.toml` in the per-user config dir (override with
 `TOTP_CLI_CONFIG_DIR`). `TOTP_CLI_SECRET_STORE=file` swaps in an unencrypted
-`secrets.toml` for tests and headless Linux only.
+`secrets.toml` for tests and headless Linux only. Linux has no other store, so commands exit 3
+until it is set; ask the user before setting it yourself.
 
 ## Maintenance
 
