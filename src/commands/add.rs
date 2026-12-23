@@ -98,7 +98,11 @@ pub fn account_json(name: &str, params: &AccountParams) -> serde_json::Value {
 }
 
 fn resolve_secret_and_params(args: &AddArgs) -> Result<(Secret, AccountParams), CliError> {
-    let parsed_uri = args.uri.as_deref().map(otpauth::parse).transpose()?;
+    let parsed_uri = args
+        .uri
+        .as_deref()
+        .map(|uri| otpauth::parse(&value_or_stdin(uri)?))
+        .transpose()?;
     let (secret, uri_issuer, uri_digits, uri_period, uri_algorithm) = match parsed_uri {
         Some(parsed) => (
             parsed.secret,
@@ -120,12 +124,25 @@ fn resolve_secret_and_params(args: &AddArgs) -> Result<(Secret, AccountParams), 
 
 fn read_secret(flag_value: Option<&str>) -> Result<Secret, CliError> {
     if let Some(value) = flag_value {
-        return Secret::parse(value);
+        return Secret::parse(&value_or_stdin(value)?);
     }
     let typed = rpassword::prompt_password("Secret (base32): ").map_err(|io_error| {
         CliError::Usage(format!("cannot read secret from terminal: {io_error}"))
     })?;
     Secret::parse(&typed)
+}
+
+/// `-` stands for a line of piped input, so a secret can come straight from a secret manager without
+/// showing up in shell history or `ps`.
+fn value_or_stdin(value: &str) -> Result<String, CliError> {
+    if value != "-" {
+        return Ok(value.to_string());
+    }
+    let mut line = String::new();
+    std::io::stdin()
+        .read_line(&mut line)
+        .map_err(|io_error| CliError::Usage(format!("cannot read stdin: {io_error}")))?;
+    Ok(line.trim().to_string())
 }
 
 #[cfg(test)]

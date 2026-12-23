@@ -65,12 +65,14 @@ pub enum SkillAction {
 pub struct AddArgs {
     /// Local alias, e.g. "netsuite" (letters, digits, '.', '_', '-')
     pub name: String,
-    /// Base32 secret; omit both --secret and --uri to be prompted without echo
+    /// Base32 secret, or `-` to read it from stdin; omit both --secret and --uri to be prompted
+    /// without echo
     #[arg(long, conflicts_with = "uri")]
     pub secret: Option<String>,
     // Rendered verbatim as `--help` text, so the URI cannot take Markdown link syntax.
     #[allow(clippy::doc_markdown)]
-    /// otpauth://totp/... URI from the QR code; supplies secret, issuer, digits, period, algorithm
+    /// otpauth://totp/... URI from the QR code, or `-` to read it from stdin; supplies secret,
+    /// issuer, digits, period, algorithm
     #[arg(long)]
     pub uri: Option<String>,
     /// Code length: 6, 7 or 8 [default: 6, or the URI's value]
